@@ -1,0 +1,20 @@
+{
+    "name": "sentiment-ts-client",
+    "version": "1.0.0",
+    "main": "dist/index.js",
+    "scripts": {
+        "build": "tsc",
+        "start": "node dist/index.js",
+        "dev": "ts-node src/index.ts"
+    },
+    "dependencies": {
+        "axios": "^1.4.0",
+        "express": "^4.18.2"
+    },
+    "devDependencies": {
+        "@types/express": "^4.17.17",
+        "@types/node": "^18.16.18",
+        "ts-node": "^10.9.1",
+        "typescript": "^5.1.6"
+    }
+}
