@@ -1,0 +1,87 @@
+
+---
+
+# python/train_sentiment.py
+```python
+"""
+train_sentiment.py
+
+Train a TF-IDF + LogisticRegression sentiment classifier on a small dataset (IMDB sample).
+Saves a scikit-learn pipeline to 'pipeline.joblib'.
+"""
+from __future__ import annotations
+from typing import Tuple
+import joblib
+import numpy as np
+import pandas as pd
+from datasets import load_dataset
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import Pipeline
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score, f1_score, classification_report
+import os
+
+
+OUTPUT_PIPELINE = "pipeline.joblib"
+RANDOM_STATE = 42
+TEST_SIZE = 0.2
+
+
+def loadImdbSample(nSamples: int = 5000) -> Tuple[pd.Series, pd.Series]:
+    """
+    Load IMDB dataset using Hugging Face datasets and return pandas Series for text and labels.
+    For speed we subsample nSamples from train set.
+    """
+    ds = load_dataset("imdb")
+    train = ds["train"].to_pandas()
+    test = ds["test"].to_pandas()
+
+    # subsample train for quick runs
+    if nSamples and nSamples < len(train):
+        train = train.sample(n=nSamples, random_state=RANDOM_STATE).reset_index(drop=True)
+
+    X = pd.concat([train["text"], test["text"]], ignore_index=True)
+    y = pd.concat([train["label"], test["label"]], ignore_index=True)
+    return X, y
+
+
+def buildPipeline() -> Pipeline:
+    """
+    Build sklearn Pipeline (TfidfVectorizer -> LogisticRegression)
+    """
+    tfidf = TfidfVectorizer(lowercase=True, max_df=0.95, min_df=5, ngram_range=(1, 2))
+    clf = LogisticRegression(solver="saga", max_iter=2000, random_state=RANDOM_STATE, n_jobs=-1)
+    pipeline = Pipeline([("tfidf", tfidf), ("clf", clf)])
+    return pipeline
+
+
+def trainAndSave(outPath: str = OUTPUT_PIPELINE) -> None:
+    """
+    Load data, train pipeline, evaluate, and save pipeline to outPath.
+    """
+    print("Loading dataset (IMDB, may download on first run)...")
+    X, y = loadImdbSample(nSamples=4000)  # moderate sample for speed
+    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=TEST_SIZE, random_state=RANDOM_STATE, stratify=y)
+    pipeline = buildPipeline()
+    print("Training pipeline (this may take a minute)...")
+    pipeline.fit(X_train.values, y_train.values)
+
+    print("Evaluating on test set...")
+    preds = pipeline.predict(X_test.values)
+    acc = accuracy_score(y_test, preds)
+    f1 = f1_score(y_test, preds)
+    print(f"Accuracy: {acc:.4f} | F1: {f1:.4f}")
+    print(classification_report(y_test, preds))
+
+    print(f"Saving pipeline to: {outPath}")
+    joblib.dump(pipeline, outPath)
+
+
+def main() -> None:
+    os.makedirs(".", exist_ok=True)
+    trainAndSave()
+
+
+if __name__ == "__main__":
+    main()
